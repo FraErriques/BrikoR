@@ -15,6 +15,9 @@ pub mod integrate;
 pub mod complex_integration;
 // Prime Number Theory & Riemann-Zeta subfolder
 pub mod primes;
+// spherical trigonometry
+pub mod navigation;
+
 
 // Re-export it so external crates can call Numerics::RealMatrix easily if desired, 
 // or keep it under the module namespace.
@@ -31,6 +34,8 @@ pub use complex_matrix::ComplexMatrix;
 pub use real_integration::*;
 pub use integrate::Integrate;
 pub use complex_integration::*;
+// Optional: re-export top-level helpers if callers want flat paths
+pub use navigation::{bearing_deg, distance_nm};
 
 #[cfg(test)]
 mod tests {
