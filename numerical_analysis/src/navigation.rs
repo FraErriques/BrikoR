@@ -6,13 +6,13 @@ pub fn distance_nm(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
 
     let a = (dlat / 2.0).sin() * (dlat / 2.0).sin() // take half of the isosceles triangle Earth-center angle, since we cut it into two rect triangles.
           + lat1.to_radians().cos() * lat2.to_radians().cos() // account for meridians converging as you move away from the equator toward the poles.
-          * (dlon / 2.0).sin() * (dlon / 2.0).sin(); // NOTE: your snippet had '-' here; '*' is needed so longitude shift scales by cos(lat1)*cos(lat2).
+          * (dlon / 2.0).sin() * (dlon / 2.0).sin(); // '*' is needed so longitude shift scales by cos(lat1)*cos(lat2).
 
     let a_clamped = a.clamp(0.0, 1.0); // guard against floating-point overshoot past [0.0, 1.0] near zero or antipodal distance.
     let c = 2.0 * a_clamped.sqrt().atan2((1.0 - a_clamped).sqrt()); //(1-sin^2(alpha/2))^(1/2)==cos(alpha/2) — atan2 recovers full central angle c cleanly.
 
     r * c // convert central angle c (in radians) along the great circle into nautical miles.
-}
+}// distance_nm
 
 /// Calculates the initial true bearing (azimuth) from point 1 to point 2 in degrees [0, 360).
 pub fn bearing_deg(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
@@ -32,7 +32,7 @@ pub fn bearing_deg(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
         brg += 360.0;
     }
     brg
-}
+}// bearing_deg
 
 #[cfg(test)]
 #[cfg(test)]
