@@ -5,8 +5,6 @@
 
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, Write};
-//use std::path::Path;
-//use common::Crash; // or via your workspace dependency path
 
 pub struct RealMatrix {
     rows: usize,
@@ -71,23 +69,18 @@ impl RealMatrix {
         let n = self.rows;
         let mut copy = self.clone();
 
-        // ######################## Kordell begin ##################################
         for row in 1..n {
-            // skip first row !
             for xrow in 0..row {
-                // another loop on the rows
-                // the n^ row must be re-normalized n-1 times
-                let k = -copy.m[row][xrow] / copy.m[xrow][xrow]; // each time with a new coefficient
+                let k = -copy.m[row][xrow] / copy.m[xrow][xrow];
                 for col in 0..n {
                     copy.m[row][col] += k * copy.m[xrow][col];
                 }
             }
         }
-        // ######################## Kordell end   ##################################
 
-        let mut det_val = 1.0; // init to product invariant (both for real and complex cases)!
+        let mut det_val = 1.0;
         for index in 0..n {
-            det_val *= copy.m[index][index]; // det on a triangular matrix
+            det_val *= copy.m[index][index];
         }
         if n == 0 {
             return Err("\nzero-size matrix is NO NUMBER\n".to_string());
@@ -102,23 +95,18 @@ impl RealMatrix {
         let n = self.rows;
         let mut copy = self.clone();
 
-        // ######################## Kordell begin ##################################
         for row in 1..n {
-            // skip first row !
             for xrow in 0..row {
-                // another loop on the rows
-                // the n^ row must be re-normalized n-1 times
-                let k = -copy.m[row][xrow] / copy.m[xrow][xrow]; // each time with a new coefficient
+                let k = -copy.m[row][xrow] / copy.m[xrow][xrow];
                 for col in 0..n {
                     copy.m[row][col] += k * copy.m[xrow][col];
                 }
             }
         }
-        // ######################## Kordell end   ##################################
 
-        let mut det_val = 1.0; // init to product invariant (both for real and complex cases)!
+        let mut det_val = 1.0;
         for index in 0..n {
-            det_val *= copy.m[index][index]; // det on a triangular matrix
+            det_val *= copy.m[index][index];
         }
         if n == 0 {
             return Err("\nzero-size matrix is NO NUMBER\n".to_string());
@@ -128,7 +116,7 @@ impl RealMatrix {
 
     // transpose a matrix
     pub fn transpose(&self) -> RealMatrix {
-        let mut copy = RealMatrix::new(self.cols, self.rows); // create [cols][rows] to transpose [row][cols]
+        let mut copy = RealMatrix::new(self.cols, self.rows);
         for row in 0..self.rows {
             for col in 0..self.cols {
                 copy.m[col][row] = self.m[row][col];
@@ -217,16 +205,14 @@ impl RealMatrix {
         let mut row_smaller = 0;
         for row_this in 0..self.rows {
             if row_this == i {
-                // "i" is the row to eliminate
-                continue; // skip the selected row
+                continue;
             }
             let mut col_smaller = 0;
             for col_this in 0..self.cols {
                 if col_this == j {
-                    // "j" is the col to eliminate
-                    continue; // skip the selected row
+                    continue;
                 }
-                smaller.m[row_smaller][col_smaller] = self.m[row_this][col_this]; // main task
+                smaller.m[row_smaller][col_smaller] = self.m[row_this][col_this];
                 col_smaller += 1;
             }
             row_smaller += 1;
@@ -238,34 +224,29 @@ impl RealMatrix {
             return Err("only square matrices can be inverted (if non singular)".to_string());
         }
         let n = self.rows;
-        let mut cof = RealMatrix::new(n, n); // square !
+        let mut cof = RealMatrix::new(n, n);
         let mut smaller = RealMatrix::new(n - 1, n - 1);
 
         for row in 0..n {
-            // build the cofactor matrix
             for col in 0..n {
-                // cols==rows ! square !
                 self.reductor(row, col, &mut smaller);
                 let coefficient = (-1.0_f64).powi((row + 1 + col + 1) as i32);
-                // each element of cof matrix is the det of the appropriate minor * -1^(i+j)
                 cof.m[row][col] = coefficient * smaller.det()?;
             }
         }
 
         let trasp_cof = cof.transpose();
-        let det_orig = self.det()?; // det of original matrix
+        let det_orig = self.det()?;
         if 1e-18 > det_orig.abs() || det_orig.is_nan() {
             return Err("a square matrix can be inverted only if NON SINGULAR".to_string());
         }
         let mut result_mat = trasp_cof;
         for row in 0..n {
-            // normalize the transposed of cofactor
             for col in 0..n {
-                // cols==rows ! square !
-                result_mat.m[row][col] /= det_orig; // normalize the transposed of cofactor
+                result_mat.m[row][col] /= det_orig;
             }
         }
-        Ok(result_mat) // already normalized
+        Ok(result_mat)
     }
     // algorithms  END
 
@@ -283,12 +264,10 @@ impl RealMatrix {
         }
     }
 
-    // input each element of the matrix
     pub fn input(&mut self) {
         let stdin = io::stdin();
         let mut reader = stdin.lock();
         for row in 0..self.rows {
-            // input the matrix
             for col in 0..self.cols {
                 print!("Enter element[{}][{}]\t", row, col);
                 io::stdout().flush().unwrap();
@@ -301,7 +280,6 @@ impl RealMatrix {
         }
     }
 
-    // insert a single element [row][col]
     pub fn insert(&mut self, what: f64, row: usize, col: usize) -> bool {
         if row >= self.rows || col >= self.cols {
             return false;
@@ -311,7 +289,6 @@ impl RealMatrix {
     }
 
     pub fn get_at(&self, row: usize, col: usize) -> Result<f64, String> {
-        // read at m[row][col]
         if row >= self.rows || col >= self.cols {
             return Err("the required position is not present in the matrix.".to_string());
         }
@@ -319,9 +296,6 @@ impl RealMatrix {
     }
 
     pub fn readfile(&mut self, path: &str) -> Result<(), io::Error> {
-        // File format is NOT compulsory:
-        //      The only constraint is that the number of elements must be rows*cols
-        //      Entries can be divided both by spaces, or tabs (one or more of each)
         let file = File::open(path)?;
         let reader = BufReader::new(file);
         let mut tokens = Vec::new();
@@ -347,11 +321,7 @@ impl RealMatrix {
         Ok(())
     }
 
-    // validate an existing file
     pub fn validate(&self, path: &str) -> Result<bool, String> {
-        // File format is NOT compulsory:
-        //      The only constraint is that the number of elements must be rows*cols
-        //      Entries can be divided both by spaces, or tabs (one or more of each)
         let file = File::open(path).map_err(|e| e.to_string())?;
         let reader = BufReader::new(file);
 
@@ -381,7 +351,6 @@ impl RealMatrix {
     pub fn writefile(&self, path: &str) -> Result<(), io::Error> {
         let mut file = File::create(path)?;
         for row in 0..self.rows {
-            // fill a matrix with randomized entries
             for col in 0..self.cols {
                 write!(file, "{}", self.m[row][col])?;
                 if col == self.cols - 1 {
@@ -395,14 +364,120 @@ impl RealMatrix {
     }
 
     pub fn generator(&mut self) {
-        // Simple linear congruential generator or rand equivalent in Rust
-        // For demonstration, using pseudo-random values mapped similarly
-        let rand_reductor = 9.0 / (rand::random::<f64>() + 1.0); // Simplified generator mapping
+        let rand_reductor = 9.0 / (rand::random::<f64>() + 1.0);
         for row in 0..self.rows {
-            // fill a matrix with randomized entries
             for col in 0..self.cols {
                 self.m[row][col] = rand::random::<f64>() * rand_reductor;
             }
         }
+    }
+}
+
+// =========================================================================
+// UNIT TESTS MODULE
+// =========================================================================
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    fn create_test_matrix_2x2(a: f64, b: f64, c: f64, d: f64) -> RealMatrix {
+        let mut mat = RealMatrix::new(2, 2);
+        mat.insert(a, 0, 0);
+        mat.insert(b, 0, 1);
+        mat.insert(c, 1, 0);
+        mat.insert(d, 1, 1);
+        mat
+    }
+
+    #[test]
+    fn test_new_and_insert() {
+        let mut mat = RealMatrix::new(2, 3);
+        assert_eq!(mat.get_at(0, 0).unwrap(), 0.0);
+        assert!(mat.insert(5.5, 1, 2));
+        assert_eq!(mat.get_at(1, 2).unwrap(), 5.5);
+        assert!(!mat.insert(1.0, 2, 3)); // Out of bounds
+    }
+
+    #[test]
+    fn test_transpose() {
+        let mut mat = RealMatrix::new(2, 3);
+        mat.insert(1.0, 0, 0);
+        mat.insert(2.0, 0, 1);
+        mat.insert(3.0, 0, 2);
+        mat.insert(4.0, 1, 0);
+        mat.insert(5.0, 1, 1);
+        mat.insert(6.0, 1, 2);
+
+        let trasp = mat.transpose();
+        assert_eq!(trasp.rows, 3);
+        assert_eq!(trasp.cols, 2);
+        assert_eq!(trasp.get_at(0, 1).unwrap(), 4.0);
+        assert_eq!(trasp.get_at(2, 1).unwrap(), 6.0);
+    }
+
+    #[test]
+    fn test_add_and_sub() {
+        let a = create_test_matrix_2x2(1.0, 2.0, 3.0, 4.0);
+        let b = create_test_matrix_2x2(5.0, 6.0, 7.0, 8.0);
+
+        let sum = a.add(&b).unwrap();
+        let expected_sum = create_test_matrix_2x2(6.0, 8.0, 10.0, 12.0);
+        assert!(sum.equals(&expected_sum));
+
+        let diff = b.sub(&a).unwrap();
+        let expected_diff = create_test_matrix_2x2(4.0, 4.0, 4.0, 4.0);
+        assert!(diff.equals(&expected_diff));
+    }
+
+    #[test]
+    fn test_multiply() {
+        let a = create_test_matrix_2x2(1.0, 2.0, 3.0, 4.0);
+        let b = create_test_matrix_2x2(2.0, 0.0, 1.0, 2.0);
+
+        let prod = a.multiply(&b).unwrap();
+        // [1*2 + 2*1, 1*0 + 2*2] = [4, 4]
+        // [3*2 + 4*1, 3*0 + 4*2] = [10, 8]
+        let expected = create_test_matrix_2x2(4.0, 4.0, 10.0, 8.0);
+        assert!(prod.equals(&expected));
+    }
+
+    #[test]
+    fn test_determinant() {
+        let mat = create_test_matrix_2x2(4.0, 6.0, 3.0, 8.0);
+        // det = (4*8) - (6*3) = 32 - 18 = 14
+        let det_val = mat.det().unwrap();
+        assert!((det_val - 14.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn test_inverse_and_division() {
+        let a = create_test_matrix_2x2(4.0, 7.0, 2.0, 6.0);
+        let inv_a = a.inverse().unwrap();
+
+        // A * A^-1 should equal Identity matrix
+        let identity_candidate = a.multiply(&inv_a).unwrap();
+        let identity_expected = create_test_matrix_2x2(1.0, 0.0, 0.0, 1.0);
+        assert!(identity_candidate.equals(&identity_expected));
+
+        // Division: A / A should equal Identity
+        let div_result = a.div(&a).unwrap();
+        assert!(div_result.equals(&identity_expected));
+    }
+
+    #[test]
+    fn test_file_io_roundtrip() {
+        let mut temp_path = std::env::temp_dir();
+        temp_path.push("test_matrix_io.txt");
+        let path_str = temp_path.to_str().unwrap();
+
+        let original = create_test_matrix_2x2(1.5, 2.5, -3.5, 4.25);
+        original.writefile(path_str).expect("Failed to write test file");
+
+        let loaded = RealMatrix::from_file(2, 2, path_str).expect("Failed to load test file");
+        assert!(original.equals(&loaded));
+
+        // Cleanup
+        let _ = fs::remove_file(temp_path);
     }
 }

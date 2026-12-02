@@ -10,3 +10,6 @@ numerical_analysis = { path = "../numerical_analysis" }
 process = { path = "../process" }
 tokio = { version = "1.54.1", features = ["full"] }
 roxmltree = "0.20"
+[lints]
+workspace = true
+

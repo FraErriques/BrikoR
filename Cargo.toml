@@ -7,3 +7,10 @@ members = [
     "test_console"
 ]
 resolver = "2"
+
+[workspace.lints.cargo]
+unused_dependencies = "allow"
+[workspace.lints.rust]
+dead_code = "allow"
+# or even broader while scaffolding:
+unused = "allow"

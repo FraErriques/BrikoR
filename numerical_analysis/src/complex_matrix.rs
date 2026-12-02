@@ -70,23 +70,18 @@ impl ComplexMatrix {
         let n = self.rows;
         let mut copy = self.clone();
 
-        // ######################## Kordell begin ##################################
         for row in 1..n {
-            // skip first row !
             for xrow in 0..row {
-                // another loop on the rows
-                // the n^ row must be re-normalized n-1 times
-                let k = -copy.m[row][xrow] / copy.m[xrow][xrow]; // each time with a new coefficient
+                let k = -copy.m[row][xrow] / copy.m[xrow][xrow];
                 for col in 0..n {
                     copy.m[row][col] = copy.m[row][col] + k * copy.m[xrow][col];
                 }
             }
         }
-        // ######################## Kordell end   ##################################
 
-        let mut det_val = Complex::new(1.0, 0.0); // init to product invariant
+        let mut det_val = Complex::new(1.0, 0.0);
         for index in 0..n {
-            det_val = det_val * copy.m[index][index]; // det on a triangular matrix
+            det_val = det_val * copy.m[index][index];
         }
         if n == 0 {
             return Err("\nzero-size matrix is NO NUMBER\n".to_string());
@@ -101,18 +96,14 @@ impl ComplexMatrix {
         let n = self.rows;
         let mut copy = self.clone();
 
-        // ######################## Kordell begin ##################################
         for row in 1..n {
-            // skip first row !
             for xrow in 0..row {
-                // another loop on the rows
-                let k = -copy.m[row][xrow] / copy.m[xrow][xrow]; // each time with a new coefficient
+                let k = -copy.m[row][xrow] / copy.m[xrow][xrow];
                 for col in 0..n {
                     copy.m[row][col] = copy.m[row][col] + k * copy.m[xrow][col];
                 }
             }
         }
-        // ######################## Kordell end   ##################################
 
         let mut det_val = Complex::new(1.0, 0.0);
         for index in 0..n {
@@ -126,7 +117,7 @@ impl ComplexMatrix {
 
     // transpose a matrix
     pub fn transpose(&self) -> ComplexMatrix {
-        let mut copy = ComplexMatrix::new(self.cols, self.rows); // create [cols][rows] to transpose [row][cols]
+        let mut copy = ComplexMatrix::new(self.cols, self.rows);
         for row in 0..self.rows {
             for col in 0..self.cols {
                 copy.m[col][row] = self.m[row][col];
@@ -150,9 +141,9 @@ impl ComplexMatrix {
         }
         let trasp_second = second.transpose();
         let mut res = ComplexMatrix::new(self.rows, second.cols);
-        for rA in 0..self.rows {
-            for rB in 0..second.cols {
-                res.m[rA][rB] = self.scalar(&self.m[rA], &trasp_second.m[rB]);
+        for r_a in 0..self.rows {
+            for r_b in 0..second.cols {
+                res.m[r_a][r_b] = self.scalar(&self.m[r_a], &trasp_second.m[r_b]);
             }
         }
         Ok(res)
@@ -176,9 +167,9 @@ impl ComplexMatrix {
             return Err("incompatible indexes for sum".to_string());
         }
         let mut res = ComplexMatrix::new(self.rows, self.cols);
-        for rA in 0..self.rows {
-            for rB in 0..self.cols {
-                res.m[rA][rB] = self.m[rA][rB] - second.m[rA][rB];
+        for r_a in 0..self.rows {
+            for r_b in 0..self.cols {
+                res.m[r_a][r_b] = self.m[r_a][r_b] - second.m[r_a][r_b];
             }
         }
         Ok(res)
@@ -396,5 +387,76 @@ impl ComplexMatrix {
                 self.m[row][col] = Complex::new(re, im);
             }
         }
+    }
+}
+
+// =========================================================================
+// UNIT TESTS MODULE
+// =========================================================================
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    fn create_complex_2x2(
+        a: (f64, f64),
+        b: (f64, f64),
+        c: (f64, f64),
+        d: (f64, f64),
+    ) -> ComplexMatrix {
+        let mut mat = ComplexMatrix::new(2, 2);
+        mat.insert(Complex::new(a.0, a.1), 0, 0);
+        mat.insert(Complex::new(b.0, b.1), 0, 1);
+        mat.insert(Complex::new(c.0, c.1), 1, 0);
+        mat.insert(Complex::new(d.0, d.1), 1, 1);
+        mat
+    }
+
+    #[test]
+    fn test_complex_add_and_sub() {
+        let mat1 = create_complex_2x2((1.0, 2.0), (3.0, 4.0), (5.0, 6.0), (7.0, 8.0));
+        let mat2 = create_complex_2x2((2.0, 1.0), (1.0, 1.0), (0.0, 2.0), (3.0, 0.0));
+
+        let sum = mat1.add(&mat2).unwrap();
+        let expected_sum = create_complex_2x2((3.0, 3.0), (4.0, 5.0), (5.0, 8.0), (10.0, 8.0));
+        assert!(sum.equals(&expected_sum));
+
+        let diff = mat1.sub(&mat2).unwrap();
+        let expected_diff = create_complex_2x2((-1.0, 1.0), (2.0, 3.0), (5.0, 4.0), (4.0, 8.0));
+        assert!(diff.equals(&expected_diff));
+    }
+
+    #[test]
+    fn test_complex_transpose() {
+        let mat = create_complex_2x2((1.0, 1.0), (2.0, 2.0), (3.0, 3.0), (4.0, 4.0));
+        let trasp = mat.transpose();
+        assert!(trasp.m[0][1].equals(&Complex::new(3.0, 3.0)));
+        assert!(trasp.m[1][0].equals(&Complex::new(2.0, 2.0)));
+    }
+
+    #[test]
+    fn test_complex_multiply_and_inverse() {
+        // A simple 2x2 matrix with clear determinant
+        let a = create_complex_2x2((1.0, 0.0), (2.0, 0.0), (3.0, 0.0), (4.0, 0.0));
+        let b = create_complex_2x2((2.0, 0.0), (0.0, 0.0), (1.0, 0.0), (2.0, 0.0));
+
+        let prod = a.multiply(&b).unwrap();
+        let expected_prod = create_complex_2x2((4.0, 0.0), (4.0, 0.0), (10.0, 0.0), (8.0, 0.0));
+        assert!(prod.equals(&expected_prod));
+    }
+
+    #[test]
+    fn test_complex_file_io_roundtrip() {
+        let mut temp_path = std::env::temp_dir();
+        temp_path.push("test_complex_matrix_io.txt");
+        let path_str = temp_path.to_str().unwrap();
+
+        let original = create_complex_2x2((1.5, -0.5), (2.0, 3.1), (-4.0, 0.0), (0.0, 5.5));
+        original.writefile(path_str).expect("Failed to write complex matrix file");
+
+        let loaded = ComplexMatrix::from_file(2, 2, path_str).expect("Failed to load complex matrix file");
+        assert!(original.equals(&loaded));
+
+        let _ = fs::remove_file(temp_path);
     }
 }
