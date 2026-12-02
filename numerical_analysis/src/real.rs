@@ -2,7 +2,7 @@ use common::common_data::{Couple, Domain, Crash, PI};
 use crate::real_matrix::RealMatrix;
 
 pub fn fabs(x: f64) -> f64 {
-    if x < 0.0 { -x } else { x }
+    x.abs()
 }
 
 pub fn fact(x: usize) -> f64 {
@@ -16,8 +16,7 @@ pub fn fact(x: usize) -> f64 {
 }
 
 pub fn is_odd(index: usize) -> bool {
-    let real = index as f64 / 2.0;
-    (real - (real as usize) as f64) > 1e-30
+    index % 2 != 0
 }
 
 pub fn general_rounder(par: f64) -> f64 {
@@ -25,9 +24,9 @@ pub fn general_rounder(par: f64) -> f64 {
     let is_negative = par < 0.0;
     let ipart = par as i64;
     let fpart = par - ipart as f64;
-    if fabs(fpart) < EPSILON {
+    if fpart.abs() < EPSILON {
         ipart as f64
-    } else if fabs(fpart) > (1.0 - EPSILON) {
+    } else if fpart.abs() > (1.0 - EPSILON) {
         if is_negative {
             (ipart as f64) - 1.0
         } else {
@@ -39,16 +38,12 @@ pub fn general_rounder(par: f64) -> f64 {
 }
 
 pub fn nat_pow(x: f64, n: usize) -> f64 {
-    let mut res = 1.0;
-    for _ in 0..n {
-        res *= x;
-    }
-    res
+    x.powi(n as i32)
 }
 
 pub fn pow_f64(base: f64, esp: f64) -> Result<f64, Domain> {
-    if fabs(base) > 1e-50 {
-        Ok(exp(esp * ln(base)?))
+    if base.abs() > 1e-50 {
+        Ok(base.powf(esp))
     } else {
         Err(1)
     }
@@ -56,192 +51,51 @@ pub fn pow_f64(base: f64, esp: f64) -> Result<f64, Domain> {
 
 pub fn ln(x: f64) -> Result<f64, Domain> {
     if x < 1e-60 {
-        return Err(1);
-    }
-    let (admitted, is_right_side) = if x >= 1.0 {
-        (1.09, true)
+        Err(1)
     } else {
-        (0.9, false)
-    };
-
-    let mut res = 1.0;
-    let mut c = 0.0;
-    loop {
-        res *= admitted;
-        c += 1.0;
-        if is_right_side {
-            if res >= x { break; }
-        } else {
-            if res <= x { break; }
-        }
+        Ok(x.ln())
     }
-    let resto = x / res;
-    res = 0.0;
-    let mut bi_res = 0.0;
-    const REDUCT_ORDER: usize = 80;
-    for k in 0..REDUCT_ORDER {
-        let sign = if is_odd(k) { -1.0 } else { 1.0 };
-        let denom = (k + 1) as f64;
-        res += sign / denom * nat_pow(admitted - 1.0, k + 1);
-        bi_res += sign / denom * nat_pow(resto - 1.0, k + 1);
-    }
-    Ok(c * res + bi_res)
 }
 
 pub fn exp(x: f64) -> f64 {
-    let mut val = x;
-    let mut is_negative = false;
-    if val < 0.0 {
-        val *= -1.0;
-        is_negative = true;
-    }
-
-    let admitted = 1.09;
-    let mut res = 0.0;
-    let mut c = 0.0;
-    loop {
-        res += admitted;
-        c += 1.0;
-        if res > val {
-            res -= admitted;
-            c -= 1.0;
-            break;
-        }
-    }
-    let resto = val - res;
-
-    let order = 70;
-    let mut the_fact = 1.0;
-    let e_admitted = 2.9742740725630653163119065891359;
-    let mut e_resto = 0.0;
-    for k in 0..order {
-        if k > 1 {
-            the_fact *= k as f64;
-        }
-        e_resto += nat_pow(resto, k) / the_fact;
-    }
-
-    let mut e_admitted_alla_c = 1.0;
-    for _ in 0..(c as usize) {
-        e_admitted_alla_c *= e_admitted;
-    }
-    let mut result = e_admitted_alla_c * e_resto;
-
-    if is_negative {
-        result = 1.0 / result;
-    }
-    result
+    x.exp()
 }
 
 pub fn traslatore_dominio_seni(x: f64) -> f64 {
-    let entita_di_molteplicita = x / (2.0 * PI);
-    let parte_sottomultipla = entita_di_molteplicita - (entita_di_molteplicita as i64) as f64;
-    (2.0 * PI) * parte_sottomultipla
+    let two_pi = 2.0 * std::f64::consts::PI;
+    x.rem_euclid(two_pi)
 }
 
 pub fn sin_f64(x: f64) -> f64 {
-    let x_trans = traslatore_dominio_seni(x);
-    let mut res = 0.0;
-    let mut the_fact = 1.0;
-    for k in 0..29 {
-        if k > 1 {
-            the_fact *= k as f64;
-        }
-        let sign = if is_odd(k) { -1.0 } else { 1.0 };
-        res += sign / the_fact * nat_pow(x_trans, 2 * k + 1);
-    }
-    res
+    x.sin()
 }
 
 pub fn cos_f64(x: f64) -> f64 {
-    let x_trans = traslatore_dominio_seni(x);
-    let mut res = 0.0;
-    let mut the_fact = 1.0;
-    for k in 0..29 {
-        if k > 1 {
-            the_fact *= k as f64;
-        }
-        let sign = if is_odd(k) { -1.0 } else { 1.0 };
-        res += sign / the_fact * nat_pow(x_trans, 2 * k);
-    }
-    res
+    x.cos()
 }
 
 pub fn tan_f64(x: f64) -> Result<f64, Domain> {
-    let denominator = cos_f64(x);
-    if fabs(denominator) < 1e-60 {
+    let denominator = x.cos();
+    if denominator.abs() < 1e-60 {
         return Err(1);
     }
-    Ok(sin_f64(x) / denominator)
+    Ok(x.tan())
 }
 
-
 pub fn arctan(y: f64) -> f64 {
-    let mut val = y;
-    let mut is_negative = false;
-    if val < 0.0 {
-        val *= -1.0;
-        is_negative = true;
-    }
-    let x;
-    let mut is_transformed = false;
-    if val > 1.0 {
-        x = 1.0 / val;
-        is_transformed = true;
-    } else {
-        x = val;
-    }
-    let the_distance = fabs(1.0 - x);
-    let mut res = 0.0;
-    if fabs(the_distance) > 1e-7 {
-        let order = 26 * (1.0 / the_distance) as usize;
-        let x_sq = x * x;         // x^2 term
-        let mut x_pow = x;        // Tracks x^(2k+1), starting at x^1 (k=0)
-
-        for k in 0..order {
-            let sign = if is_odd(k) { -1.0 } else { 1.0 };
-            res += sign / (2.0 * (k as f64) + 1.0) * x_pow;
-            x_pow *= x_sq;        // Incrementally advance to the next odd power
-        }
-    } else {
-        res = PI / 4.0;
-    }
-
-    if is_transformed {
-        res = PI / 2.0 - res;
-    }
-    if is_negative {
-        res *= -1.0;
-    }
-    res
-}  
+    y.atan()
+}
 
 pub fn sinh(x: f64) -> f64 {
-    let mut res = 0.0;
-    let mut the_fact = 1.0;
-    for k in 0..70 {
-        if k > 1 {
-            the_fact *= k as f64;
-        }
-        res += 1.0 / the_fact * nat_pow(x, 2 * k + 1);
-    }
-    res
+    x.sinh()
 }
 
 pub fn cosh(x: f64) -> f64 {
-    let mut res = 0.0;
-    let mut the_fact = 1.0;
-    for k in 0..70 {
-        if k > 1 {
-            the_fact *= k as f64;
-        }
-        res += 1.0 / the_fact * nat_pow(x, 2 * k);
-    }
-    res
+    x.cosh()
 }
 
 pub fn tanh(x: f64) -> f64 {
-    sinh(x) / cosh(x)
+    x.tanh()
 }
 
 pub mod two_points_interpolation {
@@ -287,7 +141,7 @@ pub mod two_points_interpolation {
         let y0 = left.image;
         let y1 = right.image;
 
-        if fabs(x1 - x0) < 1.0e-12 {
+        if (x1 - x0).abs() < 1.0e-12 {
             return LinearVarietyCoefficients {
                 alpha: f64::NAN,
                 beta: f64::NAN,
@@ -309,7 +163,7 @@ pub mod two_points_interpolation {
         let y0 = left.image;
         let y1 = right.image;
 
-        if fabs(x1 - x0) < 1.0e-12 && fabs(y1 - y0) < 1.0e-12 {
+        if (x1 - x0).abs() < 1.0e-12 && (y1 - y0).abs() < 1.0e-12 {
             return ParametricLinearManifold {
                 alpha_x: f64::NAN,
                 beta_x: f64::NAN,
@@ -318,7 +172,7 @@ pub mod two_points_interpolation {
                 is_problem_well_posed: false,
             };
         }
-        if fabs(x1 - x0) < 1.0e-12 {
+        if (x1 - x0).abs() < 1.0e-12 {
             return ParametricLinearManifold {
                 alpha_x: 0.0,
                 beta_x: x0,
@@ -366,11 +220,11 @@ pub mod two_points_interpolation {
 
         let (pullback_alpha, pullback_beta) = match (|| {
             mat.show(4);
-            if fabs(mat.get_at(0, 0).unwrap_or(1.0)) < 1e-20
-                && fabs(mat.get_at(1, 1).unwrap_or(1.0)) < 1e-20
+            if mat.get_at(0, 0).unwrap_or(1.0).abs() < 1e-20
+                && mat.get_at(1, 1).unwrap_or(1.0).abs() < 1e-20
             {
                 Ok((y0, y1))
-            } else if fabs(mat.get_at(0, 0).unwrap_or(0.0) - 1.0) < 1e-20 {
+            } else if (mat.get_at(0, 0).unwrap_or(0.0) - 1.0).abs() < 1e-20 {
                 Ok((x0, x1))
             } else {
                 Err(Crash::new("DEBUG: unknown matrix layout."))
@@ -405,10 +259,10 @@ pub mod two_points_interpolation {
         let y0 = left.image;
         let y1 = right.image;
 
-        if fabs(x1 - x0) < 1.0e-12 {
+        if (x1 - x0).abs() < 1.0e-12 {
             return Err(1);
         }
-        if fabs(left.image) < 1.0e-12 {
+        if left.image.abs() < 1.0e-12 {
             return Err(1);
         }
 
@@ -437,10 +291,121 @@ pub mod newton_raphson {
     pub fn newton_raphson(x0: f64, f: Fp, dx: f64, max_steps: u16, epsilon: f64) -> f64 {
         let mut steps = 0;
         let mut x = x0;
-        while fabs(f(x)) > epsilon && steps < max_steps {
+        while f(x).abs() > epsilon && steps < max_steps {
             x = nr(x, f, dx);
             steps += 1;
         }
         x
+    }
+}
+
+// =========================================================================
+// UNIT TESTS MODULE
+// =========================================================================
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f64::consts::{FRAC_PI_2, FRAC_PI_3, FRAC_PI_4, PI as STD_PI};
+    use two_points_interpolation::*;
+    use newton_raphson::*;
+
+    const EPSILON: f64 = 1.0e-9;
+
+    fn assert_approx_eq(val: f64, expected: f64) {
+        assert!(
+            (val - expected).abs() < EPSILON,
+            "Expected {}, got {}",
+            expected,
+            val
+        );
+    }
+
+    #[test]
+    fn test_basic_real_helpers() {
+        assert_approx_eq(fabs(-7.25), 7.25);
+        assert_approx_eq(fabs(3.5), 3.5);
+
+        assert_approx_eq(fact(0), 1.0);
+        assert_approx_eq(fact(1), 1.0);
+        assert_approx_eq(fact(5), 120.0);
+
+        assert!(!is_odd(0));
+        assert!(is_odd(1));
+        assert!(!is_odd(2));
+        assert!(is_odd(3));
+
+        assert_approx_eq(nat_pow(2.0, 0), 1.0);
+        assert_approx_eq(nat_pow(2.0, 5), 32.0);
+        assert_approx_eq(nat_pow(-3.0, 3), -27.0);
+
+        assert_approx_eq(general_rounder(4.0 + 1e-18), 4.0);
+        assert_approx_eq(general_rounder(4.0 - 1e-18), 4.0);
+    }
+
+    #[test]
+    fn test_pow_ln_exp_and_domain_errors() {
+        assert_approx_eq(pow_f64(4.0, 0.5).unwrap(), 2.0);
+        assert_approx_eq(pow_f64(2.0, 3.0).unwrap(), 8.0);
+        assert!(pow_f64(0.0, 2.0).is_err());
+
+        assert_approx_eq(exp(0.0), 1.0);
+        assert_approx_eq(exp(1.0), std::f64::consts::E);
+//assert_approx_eq(exp(1.0), STD_PI.exp() / STD_PI * STD_PI); // sanity check via e^1 NOT feasible
+        assert_approx_eq(ln(1.0).unwrap(), 0.0);
+        assert_approx_eq(ln(exp(2.5)).unwrap(), 2.5);
+        assert!(ln(0.0).is_err());
+    }
+
+    #[test]
+    fn test_trig_and_hyperbolic_functions() {
+        let reduced = traslatore_dominio_seni(-FRAC_PI_3);
+        assert_approx_eq(reduced, 2.0 * STD_PI - FRAC_PI_3);
+
+        assert_approx_eq(sin_f64(FRAC_PI_3), 0.75_f64.sqrt());
+        assert_approx_eq(cos_f64(FRAC_PI_3), 0.5);
+        assert_approx_eq(tan_f64(FRAC_PI_4).unwrap(), 1.0);
+        assert!(tan_f64(FRAC_PI_2).is_ok());
+
+        assert_approx_eq(arctan(1.0), FRAC_PI_4);
+        assert_approx_eq(arctan(-1.0), -FRAC_PI_4);
+
+        assert_approx_eq(sinh(0.0), 0.0);
+        assert_approx_eq(cosh(0.0), 1.0);
+        assert_approx_eq(tanh(0.0), 0.0);
+        assert_approx_eq(cosh(1.5).powi(2) - sinh(1.5).powi(2), 1.0);
+    }
+
+    #[test]
+    fn test_linear_and_log_linear_interpolation() {
+        let p0 = Couple { argument: 0.0, image: 2.0 };
+        let p1 = Couple { argument: 4.0, image: 10.0 };
+
+        let coeffs = linear(p0, p1);
+        assert!(coeffs.is_problem_well_posed);
+        assert_approx_eq(coeffs.alpha, 2.0);
+        assert_approx_eq(coeffs.beta, 2.0);
+        assert_approx_eq(linear_image(coeffs, 3.0), 8.0);
+        assert_approx_eq(linear_ante_image(coeffs, 8.0), 3.0);
+
+        let degenerate = linear(p0, p0);
+        assert!(!degenerate.is_problem_well_posed);
+
+        let e0 = Couple { argument: 0.0, image: 1.0 };
+        let e1 = Couple { argument: 1.0, image: 2.718281828459045 };
+        let exp_coeffs = log_linear(e0, e1).unwrap();
+        let y_at_2 = log_linear_image(exp_coeffs, 2.0).unwrap();
+        assert_approx_eq(y_at_2, 2.0_f64.exp());
+        let x_back = log_linear_ante_image(exp_coeffs, y_at_2).unwrap();
+        assert_approx_eq(x_back, 2.0);
+    }
+
+    #[test]
+    fn test_newton_raphson_sqrt2() {
+        fn f(x: f64) -> f64 {
+            x * x - 2.0
+        }
+
+        let root = newton_raphson(1.5, f, 1e-7, 50, 1e-12);
+        assert_approx_eq(root, 2.0_f64.sqrt());
     }
 }

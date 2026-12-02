@@ -11,7 +11,7 @@ pub struct Complex {
 }
 
 impl Complex {
-    pub fn new(real: f64, imaginary: f64) -> Self {//Ctor
+    pub fn new(real: f64, imaginary: f64) -> Self { // Ctor
         let _ro = {
             let re_sq = nat_pow(real, 2);
             let im_sq = nat_pow(imaginary, 2);
@@ -285,3 +285,139 @@ pub const I_COMPLEX: Complex = Complex {
     _ro: 1.0,
     _theta: std::f64::consts::FRAC_PI_2,
 };
+
+// =========================================================================
+// UNIT TESTS MODULE
+// =========================================================================
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f64::consts::{FRAC_PI_2, FRAC_PI_3, FRAC_PI_4, PI};
+
+    const EPSILON: f64 = 1.0e-9;
+
+    fn assert_approx_eq(val: f64, expected: f64) {
+        assert!(
+            (val - expected).abs() < EPSILON,
+            "Expected {}, got {}",
+            expected,
+            val
+        );
+    }
+
+    // ---------------------------------------------------------------------
+    // ARGUMENT / PHASE TESTS (arg())
+    // ---------------------------------------------------------------------
+
+    #[test]
+    fn test_arg_positive_real_axis() {
+        // (1 + 0i) -> phase 0
+        let z = Complex::new(5.0, 0.0);
+        let theta = z.arg().unwrap();
+        assert_approx_eq(theta, 0.0);
+    }
+
+    #[test]
+    fn test_arg_positive_imaginary_axis() {
+        // (0 + 5i) -> phase pi/2
+        let z = Complex::new(0.0, 5.0);
+        let theta = z.arg().unwrap();
+        assert_approx_eq(theta, FRAC_PI_2);
+    }
+
+    #[test]
+    fn test_arg_negative_real_axis() {
+        // (-3 + 0i) -> phase -pi (or pi depending on branch cut convention)
+        let z = Complex::new(-3.0, 0.0);
+        let theta = z.arg().unwrap();
+        assert_approx_eq(theta, -PI);
+    }
+
+    #[test]
+    fn test_arg_negative_imaginary_axis() {
+        // (0 - 4i) -> phase -pi/2
+        let z = Complex::new(0.0, -4.0);
+        let theta = z.arg().unwrap();
+        assert_approx_eq(theta, -FRAC_PI_2);
+    }
+
+    #[test]
+    fn test_arg_quadrant_1() {
+        // (1 + 1i) -> phase pi/4
+        let z = Complex::new(1.0, 1.0);
+        let theta = z.arg().unwrap();
+        assert_approx_eq(theta, FRAC_PI_4);
+    }
+
+    #[test]
+    fn test_arg_quadrant_2() {
+        // (-1 + 1i) -> phase 3*pi/4
+        let z = Complex::new(-1.0, 1.0);
+        let theta = z.arg().unwrap();
+        assert_approx_eq(theta, 3.0 * FRAC_PI_4);
+    }
+
+    #[test]
+    fn test_arg_quadrant_3() {
+        // (-1 - 1i) -> phase -3*pi/4
+        let z = Complex::new(-1.0, -1.0);
+        let theta = z.arg().unwrap();
+        assert_approx_eq(theta, -3.0 * FRAC_PI_4);
+    }
+
+    #[test]
+    fn test_arg_quadrant_4() {
+        // (1 - 1i) -> phase -pi/4
+        let z = Complex::new(1.0, -1.0);
+        let theta = z.arg().unwrap();
+        assert_approx_eq(theta, -FRAC_PI_4);
+    }
+
+    #[test]
+    fn test_arg_origin_returns_err() {
+        // (0 + 0i) phase is undefined, must return Err
+        let z = Complex::new(0.0, 0.0);
+        assert!(z.arg().is_err());
+    }
+
+    // ---------------------------------------------------------------------
+    // GENERAL COMPLEX OPERATIONS TESTS
+    // ---------------------------------------------------------------------
+
+    #[test]
+    fn test_length_and_conjugate() {
+        let z = Complex::new(3.0, 4.0);
+        assert_approx_eq(z.length(), 5.0);
+
+        let conj = z.conjugated();
+        assert_approx_eq(conj.re(), 3.0);
+        assert_approx_eq(conj.im(), -4.0);
+    }
+
+    #[test]
+    fn test_arithmetic_operators() {
+        let z1 = Complex::new(1.0, 2.0);
+        let z2 = Complex::new(3.0, 4.0);
+
+        // Add
+        let sum = z1 + z2;
+        assert_approx_eq(sum.re(), 4.0);
+        assert_approx_eq(sum.im(), 6.0);
+
+        // Mul
+        // (1 + 2i) * (3 + 4i) = (3 - 8) + i(4 + 6) = -5 + 10i
+        let prod = z1 * z2;
+        assert_approx_eq(prod.re(), -5.0);
+        assert_approx_eq(prod.im(), 10.0);
+    }
+
+    #[test]
+    fn test_from_polar_roundtrip() {
+        let ro = 2.0;
+        let theta = FRAC_PI_3; // 60 degrees
+        let z = Complex::from_polar(ro, theta);
+
+        assert_approx_eq(z.length(), ro);
+        assert_approx_eq(z.arg().unwrap(), theta);
+    }
+}
