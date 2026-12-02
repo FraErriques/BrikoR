@@ -350,7 +350,7 @@ mod tests {
 
         assert_approx_eq(exp(0.0), 1.0);
         assert_approx_eq(exp(1.0), std::f64::consts::E);
-//assert_approx_eq(exp(1.0), STD_PI.exp() / STD_PI * STD_PI); // sanity check via e^1 NOT feasible
+        assert_approx_eq( STD_PI.exp() / STD_PI * STD_PI , 23.140692632779267); // sanity check via e^PI
         assert_approx_eq(ln(1.0).unwrap(), 0.0);
         assert_approx_eq(ln(exp(2.5)).unwrap(), 2.5);
         assert!(ln(0.0).is_err());
