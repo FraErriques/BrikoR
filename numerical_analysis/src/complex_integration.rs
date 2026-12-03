@@ -312,13 +312,18 @@ pub fn contour_integral_as_scalar_jordan_linear_auto_detect(
     } else if fabs(m00 - 1.0) < 1e-20 {
         pullback_alpha = left.argument;
         pullback_beta = right.argument;
+    } else if fabs(m00 + 1.0) < 1e-20 {
+        // linear_parametric maps t in [0.0, 1.0] from `left` to `right`
+        pullback_alpha = 0.0;
+        pullback_beta = 1.0;
     } else {
         return Err(Crash::new("DEBUG: unknown matrix layout."));
     }
 
+   let mut swapped = false;
     if pullback_alpha > pullback_beta {
         std::mem::swap(&mut pullback_alpha, &mut pullback_beta);
-        res = res * -1.0;
+        swapped = true;
     }
 
     let t0x_t0y = crate::real::two_points_interpolation::parametric_linear_image(
@@ -332,11 +337,17 @@ pub fn contour_integral_as_scalar_jordan_linear_auto_detect(
     )
     .unwrap_or([0.0, 0.0]);
 
+    let (expected_start, expected_end) = if swapped {
+        (right, left)
+    } else {
+        (left, right)
+    };
+
     let local_epsilon = 1.0e-05;
-    let extrema_adequacy = (t0x_t0y[0] - z0.re()).abs() < local_epsilon
-        && (t0x_t0y[1] - z0.im()).abs() < local_epsilon
-        && (tnx_tny[0] - z1.re()).abs() < local_epsilon
-        && (tnx_tny[1] - z1.im()).abs() < local_epsilon;
+    let extrema_adequacy = (t0x_t0y[0] - expected_start.argument).abs() < local_epsilon
+        && (t0x_t0y[1] - expected_start.image).abs() < local_epsilon
+        && (tnx_tny[0] - expected_end.argument).abs() < local_epsilon
+        && (tnx_tny[1] - expected_end.image).abs() < local_epsilon;
 
     if !extrema_adequacy {
         return Err(Crash::new("Integration extrema do not match, between coChain and Jordan-path."));
@@ -375,6 +386,9 @@ pub fn contour_integral_as_scalar_jordan_linear_auto_detect(
             parametric_giacitura.alpha_y,
         );
     res = res + (term0 + termn) * 0.5 * delta_t;
+    if swapped {
+        res = res * -1.0;
+    }
 
     Ok(res)
 }
@@ -396,4 +410,205 @@ pub fn log_integral_co_chain(x: f64, y: f64) -> Result<Complex, Crash> {
         return Err(Crash::new("too near to the branch-cut R_minus or to the Essential-singularity (1,0)"));
     }
     Ok(Complex::new(1.0, 0.0) / z.ln_c().unwrap_or(Complex::new(0.0, 0.0)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f64::consts::{PI, TAU};
+
+    fn assert_complex_near(actual: Complex, expected: Complex, tol: f64) {
+        let diff = (actual - expected).length();
+assert!(
+        diff < tol,
+        "expected ({}, {}i), got ({}, {}i), |diff| = {} (tol = {})",
+        expected.re(),
+        expected.im(),
+        actual.re(),
+        actual.im(),
+        diff,
+        tol
+        );
+    }
+
+    // --- Closed-path helpers: unit circle z(t) = cos(t) + i*sin(t), t in [0, 2*pi] ---
+    fn circle_x(t: f64) -> f64 { t.cos() }
+    fn circle_y(t: f64) -> f64 { t.sin() }
+    fn circle_dx(t: f64) -> f64 { -t.sin() }
+    fn circle_dy(t: f64) -> f64 { t.cos() }
+
+    // Holomorphic everywhere: f(z) = z^2 -> u = x^2 - y^2, v = 2xy
+    fn z2_u(x: f64, y: f64) -> f64 { x * x - y * y }
+    fn z2_v(x: f64, y: f64) -> f64 { 2.0 * x * y }
+
+    // Meromorphic with simple pole at z = 0: f(z) = 1/z = (x - i*y) / (x^2 + y^2)
+    fn inv_z_u(x: f64, y: f64) -> f64 {
+        let r2 = x * x + y * y;
+        x / r2
+    }
+    fn inv_z_v(x: f64, y: f64) -> f64 {
+        let r2 = x * x + y * y;
+        -y / r2
+    }
+
+    // Open-path helper: straight segment from z0 = 0 + 0i to z1 = 1 + 2i, t in [0, 1]
+    fn seg_x(t: f64) -> f64 { t }
+    fn seg_y(t: f64) -> f64 { 2.0 * t }
+    fn seg_dx(_t: f64) -> f64 { 1.0 }
+    fn seg_dy(_t: f64) -> f64 { 2.0 }
+
+    // Entire/holomorphic: f(z) = z -> u = x, v = y
+    fn id_u(x: f64, _y: f64) -> f64 { x }
+    fn id_v(_x: f64, y: f64) -> f64 { y }
+
+    #[test]
+    fn closed_path_holomorphic_integral_is_zero() {
+        let z0 = Complex::new(1.0, 0.0);
+        let z1 = Complex::new(1.0, 0.0);
+        let n = 10_000;
+
+        let res = contour_integral_management_method(
+            z0,
+            z1,
+            0.0,
+            TAU,
+            z2_u,
+            z2_v,
+            circle_x,
+            circle_y,
+            circle_dx,
+            circle_dy,
+            n,
+        )
+        .expect("closed unit circle endpoints should match");
+
+        assert_complex_near(res, Complex::new(0.0, 0.0), 1e-4);
+    }
+
+    #[test]
+    fn non_closed_path_integral_is_nonzero() {
+        let z0 = Complex::new(0.0, 0.0);
+        let z1 = Complex::new(1.0, 2.0);
+        let n = 50_000;
+
+        // Integral of z dz from 0 to 1+2i is (1+2i)^2 / 2 = (-3 + 4i) / 2 = -1.5 + 2.0i
+        let res = contour_integral_management_method(
+            z0,
+            z1,
+            0.0,
+            1.0,
+            id_u,
+            id_v,
+            seg_x,
+            seg_y,
+            seg_dx,
+            seg_dy,
+            n,
+        )
+        .expect("segment endpoints should match");
+
+        assert!(res.length() > 1.0, "expected nonzero integral, got ({}, {}i)", res.re(),res.im());
+        assert_complex_near(res, Complex::new(-1.5, 2.0), 1e-3);
+    }
+
+    #[test]
+    fn closed_path_meromorphic_pole_integral_is_nonzero() {
+        let z0 = Complex::new(1.0, 0.0);
+        let z1 = Complex::new(1.0, 0.0);
+        let n = 100_000;
+
+        // Integral of 1/z dz around unit circle is 2*pi*i
+        let res = contour_integral_management_method(
+            z0,
+            z1,
+            0.0,
+            TAU,
+            inv_z_u,
+            inv_z_v,
+            circle_x,
+            circle_y,
+            circle_dx,
+            circle_dy,
+            n,
+        )
+        .expect("closed unit circle endpoints should match");
+
+        assert!(
+            res.length() > 1.0,
+            "expected nonzero residue integral, got ({}, {}i)",
+            res.re(),
+            res.im()
+        );
+        assert_complex_near(res, Complex::new(0.0, 2.0 * PI), 1e-3);
+    }
+
+#[test]
+fn closed_path_piecewise_triangle_auto_detect() {
+    // Vertices of a closed triangle in the complex plane:
+    // z0 = (0 + 0i) -> z1 = (2 + 0i) -> z2 = (1 + 2i) -> z0 = (0 + 0i)
+    let z0 = Complex::new(0.0, 0.0);
+    let z1 = Complex::new(2.0, 0.0);
+    let z2 = Complex::new(1.0, 2.0);
+    
+    let n_per_segment = 10_000;
+
+    // f(z) = z  => complex_as_scalar(x, y) = x + i*y
+    let f_z = |x: f64, y: f64| Complex::new(x, y);
+
+    // Segment 1: z0 -> z1
+    let seg1 = contour_integral_as_scalar_jordan_linear_auto_detect(
+        z0,
+        z1,
+        f_z,
+        n_per_segment,
+    )
+    .expect("Segment 1 (z0 -> z1) should succeed");
+
+    // Segment 2: z1 -> z2
+    let seg2 = contour_integral_as_scalar_jordan_linear_auto_detect(
+        z1,
+        z2,
+        f_z,
+        n_per_segment,
+    )
+    .expect("Segment 2 (z1 -> z2) should succeed");
+
+    // Segment 3: z2 -> z0
+    let seg3 = contour_integral_as_scalar_jordan_linear_auto_detect(
+        z2,
+        z0,
+        f_z,
+        n_per_segment,
+    )
+    .expect("Segment 3 (z2 -> z0) should succeed");
+
+    // Total closed path integral around the triangle
+    let total_contour_integral = seg1 + seg2 + seg3;
+
+    // By Cauchy's Theorem, integral of holomorphic f(z)=z over a closed loop must be 0
+    assert_complex_near(
+        total_contour_integral,
+        Complex::new(0.0, 0.0),
+        1e-3,
+    );
+}
+
+#[test]
+fn closed_path_piecewise_rectangle_auto_detect() {
+    let p00 = Complex::new(0.0, 0.0);
+    let p20 = Complex::new(2.0, 0.0);
+    let p23 = Complex::new(2.0, 3.0);
+    let p03 = Complex::new(0.0, 3.0);
+
+    let n = 10_000;
+    let f_z = |x: f64, y: f64| Complex::new(x, y);
+
+    let s1 = contour_integral_as_scalar_jordan_linear_auto_detect(p00, p20, f_z, n).unwrap();
+    let s2 = contour_integral_as_scalar_jordan_linear_auto_detect(p20, p23, f_z, n).unwrap();
+    let s3 = contour_integral_as_scalar_jordan_linear_auto_detect(p23, p03, f_z, n).unwrap();
+    let s4 = contour_integral_as_scalar_jordan_linear_auto_detect(p03, p00, f_z, n).unwrap();
+
+    assert_complex_near(s1 + s2 + s3 + s4, Complex::new(0.0, 0.0), 1e-3);
+}
+
 }
