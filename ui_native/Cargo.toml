@@ -1,0 +1,14 @@
+[package]
+name = "ui_native"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+entity = { path = "../entity" }
+eframe = "0.36"
+egui_extras = { version = "0.36", features = ["datepicker"] }
+chrono = { version = "0.4", features = ["serde"] }
+jiff = "0.2"
+
+[lints]
+workspace = true

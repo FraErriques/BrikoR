@@ -5,7 +5,7 @@ members = [
     "numerical_analysis",
     "process",
     "test_console"
-]
+, "ui_native"]
 resolver = "2"
 
 [workspace.lints.cargo]
