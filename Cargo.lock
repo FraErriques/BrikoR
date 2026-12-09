@@ -1078,6 +1078,7 @@ name = "entity"
 version = "0.1.0"
 dependencies = [
  "common",
+ "jiff",
 ]
 
 [[package]]

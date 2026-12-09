@@ -5,5 +5,7 @@ edition = "2024"
 
 [dependencies]
 common = { path = "../common" }
+jiff = "0.2"
+
 [lints]
 workspace = true

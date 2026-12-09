@@ -2,6 +2,10 @@ pub fn add(left: u64, right: u64) -> u64 {
     left + right
 }
 
+pub mod mercurio;
+
+pub use mercurio::{BuiltQuery, MercurioFilter, MercurioLogRow, fetch_mercurio_logs};
+
 #[cfg(test)]
 mod tests {
     use super::*;

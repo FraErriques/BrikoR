@@ -1,9 +1,10 @@
 use eframe::egui;
 use egui_extras::{Column, DatePickerButton, TableBuilder};
-use jiff::{ToSpan, Zoned, civil::Date};
+use entity::{MercurioFilter, MercurioLogRow, fetch_mercurio_logs};
+use jiff::{Zoned, civil::Date};
 
 #[derive(Debug, Default, Clone)]
-struct LocalFilterDraft {
+struct UiFilterDraft {
     start_date: Option<Date>,
     end_date: Option<Date>,
     row_nature: String,
@@ -11,104 +12,26 @@ struct LocalFilterDraft {
     log_content: String,
 }
 
-impl LocalFilterDraft {
-    fn trimmed_or_none(value: &str) -> Option<String> {
+impl UiFilterDraft {
+    fn clean_opt(value: &str) -> Option<String> {
         let trimmed = value.trim();
-        if trimmed.is_empty() {
-            None
-        } else {
-            Some(trimmed.to_owned())
-        }
+        (!trimmed.is_empty()).then(|| trimmed.to_owned())
     }
 
-    fn has_any_filter(&self) -> bool {
-        self.start_date.is_some()
-            || self.end_date.is_some()
-            || Self::trimmed_or_none(&self.row_nature).is_some()
-            || Self::trimmed_or_none(&self.function_name).is_some()
-            || Self::trimmed_or_none(&self.log_content).is_some()
+    fn to_entity_filter(&self) -> MercurioFilter {
+        MercurioFilter {
+            start_date: self.start_date,
+            end_date: self.end_date,
+            row_nature: Self::clean_opt(&self.row_nature),
+            function_name: Self::clean_opt(&self.function_name),
+            log_content_like: Self::clean_opt(&self.log_content),
+            default_limit: Some(2),
+        }
     }
-
-    fn build_sql_preview(&self) -> String {
-        if !self.has_any_filter() {
-            return "SELECT * FROM logging.mercurio ORDER BY when_time DESC LIMIT 2;".to_owned();
-        }
-
-        let mut sql = String::from("SELECT * FROM logging.mercurio el WHERE 1=1");
-
-        if let Some(start) = self.start_date {
-            sql.push_str(&format!("\n  AND el.when_time >= '{} 00:00:00'", start));
-        }
-
-        if let Some(end) = self.end_date {
-            let exclusive_end = end.saturating_add(1.day());
-            sql.push_str(&format!(
-                "\n  AND el.when_time < '{} 00:00:00'",
-                exclusive_end
-            ));
-        }
-
-        if let Some(n) = Self::trimmed_or_none(&self.row_nature) {
-            sql.push_str(&format!(
-                "\n  AND el.row_nature = '{}'",
-                n.replace('\'', "''")
-            ));
-        }
-        if let Some(f) = Self::trimmed_or_none(&self.function_name) {
-            sql.push_str(&format!(
-                "\n  AND el.function_name = '{}'",
-                f.replace('\'', "''")
-            ));
-        }
-        if let Some(c) = Self::trimmed_or_none(&self.log_content) {
-            sql.push_str(&format!(
-                "\n  AND el.log_content LIKE '%{}%'",
-                c.replace('\'', "''")
-            ));
-        }
-
-        sql.push_str("\nORDER BY el.when_time DESC;");
-        sql
-    }
-}
-
-#[derive(Debug, Clone)]
-pub struct MercurioLogRow {
-    pub id: i64,
-    pub when_time: String,
-    pub row_nature: String,
-    pub stack_depth: i32,
-    pub function_name: String,
-    pub log_content: String,
-}
-
-/// Temporary query helper — move this function and `MercurioLogRow`
-/// into your `entity` crate once verified.
-fn load_mercurio_latest(limit: usize) -> Result<Vec<MercurioLogRow>, String> {
-    let _ = limit;
-
-    Ok(vec![
-        MercurioLogRow {
-            id: 467,
-            when_time: "2026-12-04 13:31:04.000 +0100".to_string(),
-            row_nature: "Rust".to_string(),
-            stack_depth: 1,
-            function_name: "main".to_string(),
-            log_content: "namespace nesting==db.schema==logging.log".to_string(),
-        },
-        MercurioLogRow {
-            id: 466,
-            when_time: "2026-12-04 13:31:01.000 +0100".to_string(),
-            row_nature: "Rust".to_string(),
-            stack_depth: 1,
-            function_name: "main".to_string(),
-            log_content: "namespace nesting==db.schema==logging.log".to_string(),
-        },
-    ])
 }
 
 struct MercurioApp {
-    draft: LocalFilterDraft,
+    draft: UiFilterDraft,
     sql_preview: String,
     status_message: String,
     rows: Result<Vec<MercurioLogRow>, String>,
@@ -116,30 +39,25 @@ struct MercurioApp {
 
 impl MercurioApp {
     fn new(_cc: &eframe::CreationContext<'_>) -> Self {
-        let draft = LocalFilterDraft::default();
-        let sql_preview = draft.build_sql_preview();
-        let rows = load_mercurio_latest(2);
+        let draft = UiFilterDraft::default();
+        let filter = draft.to_entity_filter();
+        let built = filter.build_parameterized_sql();
+        let rows = fetch_mercurio_logs(&filter);
 
         Self {
             draft,
-            sql_preview,
-            status_message: "Loaded default latest-2 rows on startup.".to_owned(),
+            sql_preview: format!("{}\n-- binds: {:?}", built.sql, built.bind_values),
+            status_message: "Loaded initial rows via entity::fetch_mercurio_logs.".to_owned(),
             rows,
         }
     }
 
-    fn apply_filters(&mut self) {
-        self.sql_preview = self.draft.build_sql_preview();
-        // Hook your `entity` query here using `self.draft` and update `self.rows`
-        self.rows = load_mercurio_latest(2);
-        self.status_message = "Updated SQL preview and refreshed resultset.".to_owned();
-    }
-
-    fn clear_filters(&mut self) {
-        self.draft = LocalFilterDraft::default();
-        self.sql_preview = self.draft.build_sql_preview();
-        self.rows = load_mercurio_latest(2);
-        self.status_message = "Cleared filters -> restored default query.".to_owned();
+    fn run_query(&mut self, status: &str) {
+        let filter = self.draft.to_entity_filter();
+        let built = filter.build_parameterized_sql();
+        self.sql_preview = format!("{}\n-- binds: {:?}", built.sql, built.bind_values);
+        self.rows = fetch_mercurio_logs(&filter);
+        self.status_message = status.to_owned();
     }
 
     fn render_filter_form(&mut self, ui: &mut egui::Ui) {
@@ -168,8 +86,11 @@ impl MercurioApp {
 
                 ui.label("end_date:");
                 ui.horizontal(|ui| {
-                    let mut picked: Date =
-                        self.draft.end_date.or(self.draft.start_date).unwrap_or(today);
+                    let mut picked: Date = self
+                        .draft
+                        .end_date
+                        .or(self.draft.start_date)
+                        .unwrap_or(today);
                     let resp = ui.add(
                         DatePickerButton::new(&mut picked)
                             .id_salt("end_date_picker")
@@ -209,15 +130,12 @@ impl MercurioApp {
         ui.add_space(8.0);
 
         ui.horizontal(|ui| {
-            if ui.button("Generate SQL & Run").clicked() {
-                self.apply_filters();
+            if ui.button("Apply & Query").clicked() {
+                self.run_query("Executed filtered query via entity.");
             }
             if ui.button("Clear All").clicked() {
-                self.clear_filters();
-            }
-            if ui.button("Reload").clicked() {
-                self.rows = load_mercurio_latest(2);
-                self.status_message = "Reloaded rows.".to_owned();
+                self.draft = UiFilterDraft::default();
+                self.run_query("Cleared filters -> ran default query via entity.");
             }
         });
 
