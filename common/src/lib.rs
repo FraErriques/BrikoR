@@ -10,6 +10,7 @@ pub mod log_sink_fs;
 pub mod log_sink_db;
 pub mod string_builder;
 pub mod common_data;
+pub mod asm_training;
 pub use common_data::{Crash, Couple, Domain, PI};
 
 #[cfg(test)]
