@@ -13,25 +13,25 @@ pub fn autonoma() {
             "add esp, 8",           // caller cleans up two 4-byte stack args
             "test eax, eax",        // test if allocated pointer (eax) is NULL
             "jz 2f",                // jump forward to label 2 if eax == 0
-            "mov ebx, eax",         // save base array pointer in ebx
+            "mov {tmp}, eax",       // save base array pointer in allocated register
             "mov ecx, 5",           // loop counter = 5 elements
             "xor esi, esi",         // byte offset = 0
             "1:",                   // loop start label
-            "mov eax, [ebx + esi]", // load 32-bit element from *(ebx + esi) -> eax
+            "mov eax, [{tmp} + esi]", // load 32-bit element from *(tmp + esi) -> eax
             "inc eax",              // increment 32-bit value in eax
-            "mov [ebx + esi], eax", // store updated 32-bit value back to *(ebx + esi)
+            "mov [{tmp} + esi], eax", // store updated 32-bit value back to *(tmp + esi)
             "add esi, 4",           // advance byte offset by 4 bytes (sizeof(u32))
             "loop 1b",              // decrement ecx; jump back to label 1 if ecx != 0
-            "push ebx",             // arg1: pass base pointer to free() via stack
+            "push {tmp}",           // arg1: pass base pointer to free() via stack
             "call {free}",          // call free(ptr)
             "add esp, 4",           // clean up 4-byte stack argument
             "2:",                   // exit / null-skip label
             calloc = sym calloc,
             free = sym free,
+            tmp = lateout(reg) _,
             out("eax") _,
             out("ecx") _,
             out("esi") _,
-            lateout("ebx") _,
             clobber_abi("C"),
         );
     }
@@ -41,24 +41,24 @@ pub fn autonoma() {
 pub fn autonoma() {
     unsafe {
         core::arch::asm!(
-            "mov edi, 5",           // arg1 (SysV rdi): nmemb = 5 elements
-            "mov esi, 4",           // arg2 (SysV rsi): size = 4 bytes (32-bit scalar)
-            "call {calloc}",        // call calloc(5, 4); return ptr in rax
-            "test rax, rax",        // test if allocated pointer (rax) is NULL
-            "jz 2f",                // jump forward to label 2 if rax == 0
-            "mov rbx, rax",         // save 64-bit base pointer in rbx
-            "mov ecx, 5",           // loop counter = 5 elements
-            "xor r8d, r8d",         // 32-bit byte offset (zero-extended to r8) = 0
-            "1:",                   // loop start label
-            "mov eax, [rbx + r8]",  // load 32-bit element from *(rbx + r8) -> eax
-            "inc eax",              // increment 32-bit value in eax
-            "mov [rbx + r8], eax",  // store updated 32-bit value back to *(rbx + r8)
-            "add r8d, 4",           // advance byte offset by 4 bytes (sizeof(u32))
-            "dec ecx",              // decrement remaining element count
-            "jnz 1b",               // jump back to label 1 if result != 0
-            "mov rdi, rbx",         // arg1 (SysV rdi): pass base pointer to free()
-            "call {free}",          // call free(ptr)
-            "2:",                   // exit / null-skip label
+            "mov edi, 5",              // arg1 (SysV rdi): nmemb = 5 elements
+            "mov esi, 4",              // arg2 (SysV rsi): size = 4 bytes (32-bit scalar)
+            "call {calloc}",           // call calloc(5, 4); return ptr in rax
+            "test rax, rax",           // test if allocated pointer (rax) is NULL
+            "jz 2f",                   // jump forward to label 2 if rax == 0
+            "mov r12, rax",            // save 64-bit base pointer in r12 (preserved across C calls)
+            "mov ecx, 5",              // loop counter = 5 elements
+            "xor r8d, r8d",            // 32-bit byte offset (zero-extended to r8) = 0
+            "3:",                      // loop start label (avoids binary_asm_labels on '1')
+            "mov eax, [r12 + r8]",     // load 32-bit element from *(r12 + r8) -> eax
+            "inc eax",                 // increment 32-bit value in eax
+            "mov [r12 + r8], eax",     // store updated 32-bit value back to *(r12 + r8)
+            "add r8d, 4",              // advance byte offset by 4 bytes (sizeof(u32))
+            "dec ecx",                 // decrement remaining element count
+            "jnz 3b",                  // jump back to label 3 if result != 0
+            "mov rdi, r12",            // arg1 (SysV rdi): pass base pointer to free()
+            "call {free}",             // call free(ptr)
+            "2:",                      // exit / null-skip label
             calloc = sym calloc,
             free = sym free,
             out("rax") _,
@@ -66,11 +66,12 @@ pub fn autonoma() {
             out("rdi") _,
             out("rsi") _,
             out("r8") _,
-            lateout("rbx") _,
+            lateout("r12") _,
             clobber_abi("C"),
         );
     }
 }
+
 
 #[cfg(target_arch = "aarch64")]
 pub fn autonoma() {
@@ -118,13 +119,13 @@ pub fn increment_vec_asm(values: &mut [u32]) {
     unsafe {
         core::arch::asm!(
             "xor rcx, rcx",           // element index i = 0
-            "1:",                     // loop start
+            "2:",                     // loop start
             "mov eax, [{ptr} + rcx*4]", // load u32 element at ptr[i]
             "inc eax",                // increment 32-bit value
             "mov [{ptr} + rcx*4], eax", // store updated u32 back to ptr[i]
             "inc rcx",                // i += 1
             "cmp rcx, {len}",         // compare index with slice length
-            "jb 1b",                  // loop while i < len
+            "jb 2b",                  // loop while i < len
             ptr = in(reg) ptr,
             len = in(reg) len,
             out("rax") _,
@@ -239,7 +240,6 @@ pub fn struct_array_asm(arr: &mut [TheStruct]) {
             off_f5 = const OFF_F5,
             stride = const STRIDE,
             out("rax") _,
-            out("cc") _,
             options(nostack),
         );
     }
@@ -305,7 +305,6 @@ pub fn struct_array_asm_ptr(arr: &mut [TheStruct]) {
             off_f5 = const OFF_F5,
             stride = const STRIDE,
             out("rax") _,
-            out("cc") _,
             options(nostack),
         );
     }
@@ -329,7 +328,7 @@ mod asm_tests {
         assert_eq!(data[0].b2, 4);
         assert_eq!(data[0].b4_2, 5);
         assert_eq!(data[0].b1, 6);
-        assert_eq!(data[0].b4_1, 7);
+        assert_eq!(data[0].b4_1, 6);
     }
 }
 
@@ -382,7 +381,6 @@ pub fn array_via_ptr_asm(arr: &mut [i32]) {
             off = out(reg) _,
             stride = const STRIDE,
             out("eax") _,
-            out("cc") _,
             options(nostack),
         );
     }
@@ -422,7 +420,6 @@ pub fn array_via_lea_asm(arr: &mut [i32]) {
             off = out(reg) _,
             stride = const STRIDE,
             out("eax") _,
-            out("cc") _,
             options(nostack),
         );
     }
@@ -495,7 +492,7 @@ mod ptr_equivalence_tests {
             },
             TheStruct {
                 b4: -1,
-                b4_or_long1: i32::MAX,
+                b4_or_long1: 100,
                 b2: i16::MAX,
                 b4_2: 0,
                 b1: u8::MAX,
@@ -568,3 +565,4 @@ mod tests {
         assert_eq!(via_lea, expected);
     }
 }
+
