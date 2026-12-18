@@ -22,11 +22,11 @@ async fn main() -> Result<(), Box<dyn Error>> {
     common::configuration_service::database_config::agent_read_all_db("test_console/config.xml");
 
 	// read config.xml via DOM
-    //let mut logger = LogSinkDb::new("mercurio", "ITFORS1011", "default").await?;
-    let mut logger = LogSinkDb::new("mercurio", "Cantor", "default").await?;
+    let mut logger = LogSinkDb::new("mercurio", "ITFORS1011", "default").await?;
+    //let mut logger = LogSinkDb::new("mercurio", "Cantor", "default").await?;
 
-    //let hostname: String = "ITFORS1011".to_string();
-    let hostname: String = "Cantor".to_string();
+    let hostname: String = "ITFORS1011".to_string();
+    //let hostname: String = "Cantor".to_string();
     println!("LogSinkDb successfully created for server {}", hostname);
     for _c in 0..10 {
     logger.trace(
